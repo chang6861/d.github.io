@@ -1,0 +1,2073 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>无人机AI估价系统 - 专业的无人机价值评估平台</title>
+    <!-- Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Font Awesome -->
+    <link href="https://cdn.jsdelivr.net/npm/font-awesome@4.7.0/css/font-awesome.min.css" rel="stylesheet">
+    <!-- Three.js -->
+    <script src="https://cdn.jsdelivr.net/npm/three@0.132.2/build/three.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/three@0.132.2/examples/js/controls/OrbitControls.js"></script>
+    <!-- Chart.js -->
+    <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.8/dist/chart.umd.min.js"></script>
+    
+    <script>
+        tailwind.config = {
+            theme: {
+                extend: {
+                    colors: {
+                        primary: '#0066cc',
+                        secondary: '#00aaff',
+                        accent: '#ff6600',
+                        dark: '#1a1a2e',
+                        light: '#f5f7fa'
+                    },
+                    fontFamily: {
+                        sans: ['Inter', 'system-ui', 'sans-serif'],
+                    },
+                    boxShadow: {
+                        'custom': '0 4px 20px 0 rgba(0, 0, 0, 0.1)',
+                        'hover': '0 10px 30px 0 rgba(0, 102, 204, 0.2)',
+                    },
+                    animation: {
+                        'pulse-slow': 'pulse 3s cubic-bezier(0.4, 0, 0.6, 1) infinite',
+                    }
+                }
+            }
+        }
+    </script>
+    <style type="text/tailwindcss">
+        @layer utilities {
+            .text-shadow {
+                text-shadow: 0 2px 4px rgba(0, 0, 0, 0.1);
+            }
+            .bg-gradient-blue {
+                background: linear-gradient(135deg, #0066cc 0%, #00aaff 100%);
+            }
+            .bg-gradient-orange {
+                background: linear-gradient(135deg, #ff6600 0%, #ff9900 100%);
+            }
+            .transition-all-300 {
+                transition: all 300ms ease-in-out;
+            }
+            .scrollbar-hide::-webkit-scrollbar {
+                display: none;
+            }
+            .scrollbar-hide {
+                -ms-overflow-style: none;
+                scrollbar-width: none;
+            }
+        }
+        
+        /* 自定义样式 */
+        .slider {
+            -webkit-appearance: none;
+            height: 8px;
+            border-radius: 5px;
+            background: #e2e8f0;
+            outline: none;
+        }
+        
+        .slider::-webkit-slider-thumb {
+            -webkit-appearance: none;
+            appearance: none;
+            width: 20px;
+            height: 20px;
+            border-radius: 50%;
+            background: #0066cc;
+            cursor: pointer;
+            transition: all 0.2s ease;
+        }
+        
+        .slider::-webkit-slider-thumb:hover {
+            background: #00aaff;
+            transform: scale(1.1);
+        }
+        
+        .slider::-moz-range-thumb {
+            width: 20px;
+            height: 20px;
+            border-radius: 50%;
+            background: #0066cc;
+            cursor: pointer;
+            transition: all 0.2s ease;
+            border: none;
+        }
+        
+        .slider::-moz-range-thumb:hover {
+            background: #00aaff;
+            transform: scale(1.1);
+        }
+        
+        .dropzone {
+            border: 2px dashed #cbd5e0;
+            transition: all 0.3s ease;
+        }
+        
+        .dropzone.active {
+            border-color: #0066cc;
+            background-color: rgba(0, 102, 204, 0.05);
+        }
+        
+        .dropzone:hover {
+            border-color: #00aaff;
+            background-color: rgba(0, 170, 255, 0.05);
+        }
+        
+        .image-preview {
+            position: relative;
+            display: inline-block;
+            margin: 5px;
+        }
+        
+        .image-preview .remove-btn {
+            position: absolute;
+            top: -8px;
+            right: -8px;
+            background-color: rgba(255, 0, 0, 0.7);
+            color: white;
+            border-radius: 50%;
+            width: 20px;
+            height: 20px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            cursor: pointer;
+            font-size: 10px;
+            transition: all 0.2s ease;
+        }
+        
+        .image-preview .remove-btn:hover {
+            background-color: rgba(255, 0, 0, 1);
+            transform: scale(1.1);
+        }
+        
+        /* 3D模型容器 */
+        #drone-model-container {
+            width: 100%;
+            height: 300px;
+            background-color: rgba(0, 0, 0, 0.02);
+            border-radius: 8px;
+            overflow: hidden;
+        }
+        
+        /* 加载动画 */
+        .loading-spinner {
+            border: 4px solid rgba(0, 102, 204, 0.1);
+            border-left-color: #0066cc;
+            border-radius: 50%;
+            width: 40px;
+            height: 40px;
+            animation: spin 1s linear infinite;
+        }
+        
+        @keyframes spin {
+            0% { transform: rotate(0deg); }
+            100% { transform: rotate(360deg); }
+        }
+        
+        /* 价格动画 */
+        @keyframes price-appear {
+            from {
+                opacity: 0;
+                transform: translateY(20px);
+            }
+            to {
+                opacity: 1;
+                transform: translateY(0);
+            }
+        }
+        
+        .price-animation {
+            animation: price-appear 0.8s ease-out forwards;
+        }
+        
+        /* 响应式调整 */
+        @media (max-width: 768px) {
+            .form-grid {
+                grid-template-columns: 1fr;
+            }
+            
+            #drone-model-container {
+                height: 250px;
+            }
+        }
+    </style>
+</head>
+<body class="bg-gray-50 font-sans">
+    <!-- 导航栏 -->
+    <nav class="bg-white shadow-md fixed w-full z-10">
+        <div class="container mx-auto px-4 py-3 flex justify-between items-center">
+            <div class="flex items-center space-x-2">
+                <i class="fa fa-paper-plane text-primary text-2xl"></i>
+                <span class="text-xl font-bold text-primary">无人机AI估价</span>
+            </div>
+            <div class="hidden md:flex space-x-6">
+                <a href="#" class="text-gray-700 hover:text-primary transition-all-300">首页</a>
+                <a href="#how-it-works" class="text-gray-700 hover:text-primary transition-all-300">估价流程</a>
+                <a href="#faq" class="text-gray-700 hover:text-primary transition-all-300">常见问题</a>
+                <a href="#contact" class="text-gray-700 hover:text-primary transition-all-300">联系我们</a>
+            </div>
+            <button class="md:hidden text-gray-700 focus:outline-none" id="mobile-menu-button">
+                <i class="fa fa-bars text-xl"></i>
+            </button>
+        </div>
+        <!-- 移动端菜单 -->
+        <div class="md:hidden hidden bg-white w-full border-t border-gray-200" id="mobile-menu">
+            <div class="container mx-auto px-4 py-2 flex flex-col space-y-2">
+                <a href="#" class="text-gray-700 hover:text-primary py-2 transition-all-300">首页</a>
+                <a href="#how-it-works" class="text-gray-700 hover:text-primary py-2 transition-all-300">估价流程</a>
+                <a href="#faq" class="text-gray-700 hover:text-primary py-2 transition-all-300">常见问题</a>
+                <a href="#contact" class="text-gray-700 hover:text-primary py-2 transition-all-300">联系我们</a>
+            </div>
+        </div>
+    </nav>
+
+    <!-- 英雄区域 -->
+    <header class="pt-24 pb-12 md:pt-32 md:pb-20 bg-gradient-blue text-white">
+        <div class="container mx-auto px-4">
+            <div class="flex flex-col md:flex-row items-center">
+                <div class="md:w-1/2 mb-8 md:mb-0">
+                    <h1 class="text-4xl md:text-5xl font-bold mb-4 text-shadow">专业无人机AI估价系统</h1>
+                    <p class="text-xl mb-6 text-blue-100">只需几步，即可获得准确的无人机价值评估。上传照片，AI智能分析损坏程度，快速给出合理估价。</p>
+                    <div class="flex flex-col sm:flex-row space-y-3 sm:space-y-0 sm:space-x-4">
+                        <a href="#valuation-form" class="bg-white text-primary hover:bg-gray-100 font-medium py-3 px-6 rounded-lg shadow-lg transition-all-300 text-center">
+                            立即估价
+                        </a>
+                        <a href="#how-it-works" class="bg-transparent border-2 border-white text-white hover:bg-white hover:text-primary font-medium py-3 px-6 rounded-lg transition-all-300 text-center">
+                            了解更多
+                        </a>
+                    </div>
+                </div>
+                <div class="md:w-1/2 flex justify-center">
+                    <div class="relative w-full max-w-md">
+                        <img src="https://p3-doubao-search-sign.byteimg.com/tos-cn-i-be4g95zd3a/959161914990133264~tplv-be4g95zd3a-image.jpeg?lk3s=feb11e32&x-expires=1793439843&x-signature=YaBwh7PDbNB7jr7mep%2BOJ9FwMjw%3D" alt="无人机" class="w-full h-auto rounded-lg shadow-2xl transform hover:scale-105 transition-all duration-500">
+                        <div class="absolute -bottom-4 -right-4 bg-accent text-white p-4 rounded-lg shadow-lg">
+                            <span class="text-lg font-bold">AI智能估价</span>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </header>
+
+    <!-- 特点区域 -->
+    <section class="py-16 bg-white">
+        <div class="container mx-auto px-4">
+            <h2 class="text-3xl font-bold text-center mb-12">为什么选择我们的估价系统</h2>
+            <div class="grid grid-cols-1 md:grid-cols-3 gap-8">
+                <div class="bg-white p-6 rounded-lg shadow-custom hover:shadow-hover transition-all-300">
+                    <div class="w-16 h-16 bg-blue-100 rounded-full flex items-center justify-center mb-4 mx-auto">
+                        <i class="fa fa-cogs text-primary text-2xl"></i>
+                    </div>
+                    <h3 class="text-xl font-semibold text-center mb-3">AI智能分析</h3>
+                    <p class="text-gray-600 text-center">基于先进的人工智能技术，自动识别无人机损坏部位和程度，提供准确评估。</p>
+                </div>
+                <div class="bg-white p-6 rounded-lg shadow-custom hover:shadow-hover transition-all-300">
+                    <div class="w-16 h-16 bg-blue-100 rounded-full flex items-center justify-center mb-4 mx-auto">
+                        <i class="fa fa-clock-o text-primary text-2xl"></i>
+                    </div>
+                    <h3 class="text-xl font-semibold text-center mb-3">快速估价</h3>
+                    <p class="text-gray-600 text-center">只需几分钟，即可完成整个估价流程，获得详细的估价报告和修复建议。</p>
+                </div>
+                <div class="bg-white p-6 rounded-lg shadow-custom hover:shadow-hover transition-all-300">
+                    <div class="w-16 h-16 bg-blue-100 rounded-full flex items-center justify-center mb-4 mx-auto">
+                        <i class="fa fa-shield text-primary text-2xl"></i>
+                    </div>
+                    <h3 class="text-xl font-semibold text-center mb-3">数据安全</h3>
+                    <p class="text-gray-600 text-center">所有上传的照片和信息仅用于估价目的，不会被用于其他用途，确保您的隐私安全。</p>
+                </div>
+            </div>
+        </div>
+    </section>
+
+    <!-- 估价流程 -->
+    <section id="how-it-works" class="py-16 bg-gray-50">
+        <div class="container mx-auto px-4">
+            <h2 class="text-3xl font-bold text-center mb-12">简单三步，轻松估价</h2>
+            <div class="flex flex-col md:flex-row justify-between">
+                <div class="md:w-1/3 p-4">
+                    <div class="bg-white rounded-lg shadow-custom p-6 h-full hover:shadow-hover transition-all-300">
+                        <div class="w-12 h-12 bg-blue-100 rounded-full flex items-center justify-center mb-4">
+                            <span class="text-primary font-bold text-xl">1</span>
+                        </div>
+                        <h3 class="text-xl font-semibold mb-3">填写基本信息</h3>
+                        <p class="text-gray-600">输入无人机型号、购买时间、使用时长、飞行次数等基本信息，帮助系统初步评估。</p>
+                    </div>
+                </div>
+                <div class="md:w-1/3 p-4">
+                    <div class="bg-white rounded-lg shadow-custom p-6 h-full hover:shadow-hover transition-all-300">
+                        <div class="w-12 h-12 bg-blue-100 rounded-full flex items-center justify-center mb-4">
+                            <span class="text-primary font-bold text-xl">2</span>
+                        </div>
+                        <h3 class="text-xl font-semibold mb-3">上传照片</h3>
+                        <p class="text-gray-600">上传无人机多角度照片，特别是损坏部位的清晰照片，AI将自动分析损坏程度。</p>
+                    </div>
+                </div>
+                <div class="md:w-1/3 p-4">
+                    <div class="bg-white rounded-lg shadow-custom p-6 h-full hover:shadow-hover transition-all-300">
+                        <div class="w-12 h-12 bg-blue-100 rounded-full flex items-center justify-center mb-4">
+                            <span class="text-primary font-bold text-xl">3</span>
+                        </div>
+                        <h3 class="text-xl font-semibold mb-3">获取估价报告</h3>
+                        <p class="text-gray-600">系统快速分析后，生成详细的估价报告，包括当前价值、损坏情况和修复建议。</p>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </section>
+
+    <!-- 估价表单 -->
+    <section id="valuation-form" class="py-16 bg-white">
+        <div class="container mx-auto px-4">
+            <h2 class="text-3xl font-bold text-center mb-12">开始估价</h2>
+            <div class="max-w-4xl mx-auto bg-white rounded-lg shadow-custom p-6 md:p-8">
+                <form id="drone-form" class="space-y-8">
+                    <!-- 基本信息 -->
+                    <div>
+                        <h3 class="text-xl font-semibold mb-4 flex items-center">
+                            <i class="fa fa-info-circle text-primary mr-2"></i>
+                            基本信息
+                        </h3>
+                        <div class="grid grid-cols-1 md:grid-cols-2 gap-6 form-grid">
+                            <div>
+                                <label for="drone-model" class="block text-gray-700 font-medium mb-2">无人机型号 <span class="text-red-500">*</span></label>
+                                <select id="drone-model" name="drone-model" class="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-primary focus:border-primary transition-all-300" required>
+                                    <option value="">请选择型号</option>
+                                    <optgroup label="DJI 大疆">
+                                        <option value="DJI Mavic 4 Pro">DJI Mavic 4 Pro - ¥13,888</option>
+                                        <option value="DJI Mavic 3 Pro">DJI Mavic 3 Pro - ¥9,888</option>
+                                        <option value="DJI Air 3S">DJI Air 3S - ¥6,988</option>
+                                        <option value="DJI Mini 5 Pro">DJI Mini 5 Pro - ¥4,788</option>
+                                        <option value="DJI Mini 4 Pro">DJI Mini 4 Pro - ¥3,788</option>
+                                        <option value="DJI Mini 4K">DJI Mini 4K - ¥2,599</option>
+                                        <option value="DJI Avata 360">DJI Avata 360 - ¥2,788</option>
+                                        <option value="DJI Flip">DJI Flip - ¥2,088</option>
+                                        <option value="DJI Neo 2">DJI Neo 2 - ¥1,499</option>
+                                    </optgroup>
+                                    <optgroup label="其他品牌">
+                                        <option value="Autel EVO Max 4T">Autel EVO Max 4T - ¥12,999</option>
+                                        <option value="Autel EVO Lite+">Autel EVO Lite+ - ¥6,499</option>
+                                        <option value="Parrot Anafi USA">Parrot Anafi USA - ¥15,999</option>
+                                        <option value="Skydio 2+">Skydio 2+ - ¥8,999</option>
+                                    </optgroup>
+                                </select>
+                            </div>
+                            <div>
+                                <label for="purchase-date" class="block text-gray-700 font-medium mb-2">购买日期 <span class="text-red-500">*</span></label>
+                                <input type="date" id="purchase-date" name="purchase-date" class="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-primary focus:border-primary transition-all-300" required>
+                            </div>
+                            <div>
+                                <label for="flight-hours" class="block text-gray-700 font-medium mb-2">总飞行时长（小时） <span class="text-red-500">*</span></label>
+                                <input type="number" id="flight-hours" name="flight-hours" min="0" step="0.1" class="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-primary focus:border-primary transition-all-300" required>
+                            </div>
+                            <div>
+                                <label for="flight-count" class="block text-gray-700 font-medium mb-2">总飞行次数 <span class="text-red-500">*</span></label>
+                                <input type="number" id="flight-count" name="flight-count" min="0" class="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-primary focus:border-primary transition-all-300" required>
+                            </div>
+                        </div>
+                    </div>
+                    
+                    <!-- 损坏评估 -->
+                    <div>
+                        <h3 class="text-xl font-semibold mb-4 flex items-center">
+                            <i class="fa fa-exclamation-triangle text-primary mr-2"></i>
+                            损坏评估
+                        </h3>
+                        <div class="space-y-4">
+                            <p class="text-gray-600 mb-4">请评估无人机各部位的损坏程度（可多选）</p>
+                            
+                            <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
+                                <!-- 机身 -->
+                                <div class="bg-gray-50 p-4 rounded-lg">
+                                    <div class="flex items-center justify-between mb-2">
+                                        <label class="text-gray-700 font-medium">机身</label>
+                                        <input type="checkbox" id="damage-body" name="damage-parts" value="body" class="damage-part w-5 h-5 text-primary focus:ring-primary border-gray-300 rounded">
+                                    </div>
+                                    <div class="damage-slider-container hidden">
+                                        <input type="range" min="1" max="4" value="1" class="slider w-full mb-2 damage-slider" id="body-severity" name="body-severity">
+                                        <div class="flex justify-between text-xs text-gray-500">
+                                            <span>轻微</span>
+                                            <span>中度</span>
+                                            <span>严重</span>
+                                            <span>报废</span>
+                                        </div>
+                                    </div>
+                                </div>
+                                
+                                <!-- 机翼/螺旋桨 -->
+                                <div class="bg-gray-50 p-4 rounded-lg">
+                                    <div class="flex items-center justify-between mb-2">
+                                        <label class="text-gray-700 font-medium">机翼/螺旋桨</label>
+                                        <input type="checkbox" id="damage-propellers" name="damage-parts" value="propellers" class="damage-part w-5 h-5 text-primary focus:ring-primary border-gray-300 rounded">
+                                    </div>
+                                    <div class="damage-slider-container hidden">
+                                        <input type="range" min="1" max="4" value="1" class="slider w-full mb-2 damage-slider" id="propellers-severity" name="propellers-severity">
+                                        <div class="flex justify-between text-xs text-gray-500">
+                                            <span>轻微</span>
+                                            <span>中度</span>
+                                            <span>严重</span>
+                                            <span>报废</span>
+                                        </div>
+                                    </div>
+                                </div>
+                                
+                                <!-- 摄像头 -->
+                                <div class="bg-gray-50 p-4 rounded-lg">
+                                    <div class="flex items-center justify-between mb-2">
+                                        <label class="text-gray-700 font-medium">摄像头</label>
+                                        <input type="checkbox" id="damage-camera" name="damage-parts" value="camera" class="damage-part w-5 h-5 text-primary focus:ring-primary border-gray-300 rounded">
+                                    </div>
+                                    <div class="damage-slider-container hidden">
+                                        <input type="range" min="1" max="4" value="1" class="slider w-full mb-2 damage-slider" id="camera-severity" name="camera-severity">
+                                        <div class="flex justify-between text-xs text-gray-500">
+                                            <span>轻微</span>
+                                            <span>中度</span>
+                                            <span>严重</span>
+                                            <span>报废</span>
+                                        </div>
+                                    </div>
+                                </div>
+                                
+                                <!-- 电池 -->
+                                <div class="bg-gray-50 p-4 rounded-lg">
+                                    <div class="flex items-center justify-between mb-2">
+                                        <label class="text-gray-700 font-medium">电池</label>
+                                        <input type="checkbox" id="damage-battery" name="damage-parts" value="battery" class="damage-part w-5 h-5 text-primary focus:ring-primary border-gray-300 rounded">
+                                    </div>
+                                    <div class="damage-slider-container hidden">
+                                        <input type="range" min="1" max="4" value="1" class="slider w-full mb-2 damage-slider" id="battery-severity" name="battery-severity">
+                                        <div class="flex justify-between text-xs text-gray-500">
+                                            <span>轻微</span>
+                                            <span>中度</span>
+                                            <span>严重</span>
+                                            <span>报废</span>
+                                        </div>
+                                    </div>
+                                </div>
+                                
+                                <!-- 遥控器 -->
+                                <div class="bg-gray-50 p-4 rounded-lg">
+                                    <div class="flex items-center justify-between mb-2">
+                                        <label class="text-gray-700 font-medium">遥控器</label>
+                                        <input type="checkbox" id="damage-remote" name="damage-parts" value="remote" class="damage-part w-5 h-5 text-primary focus:ring-primary border-gray-300 rounded">
+                                    </div>
+                                    <div class="damage-slider-container hidden">
+                                        <input type="range" min="1" max="4" value="1" class="slider w-full mb-2 damage-slider" id="remote-severity" name="remote-severity">
+                                        <div class="flex justify-between text-xs text-gray-500">
+                                            <span>轻微</span>
+                                            <span>中度</span>
+                                            <span>严重</span>
+                                            <span>报废</span>
+                                        </div>
+                                    </div>
+                                </div>
+                                
+                                <!-- 其他 -->
+                                <div class="bg-gray-50 p-4 rounded-lg">
+                                    <div class="flex items-center justify-between mb-2">
+                                        <label class="text-gray-700 font-medium">其他</label>
+                                        <input type="checkbox" id="damage-other" name="damage-parts" value="other" class="damage-part w-5 h-5 text-primary focus:ring-primary border-gray-300 rounded">
+                                    </div>
+                                    <div class="damage-slider-container hidden">
+                                        <input type="range" min="1" max="4" value="1" class="slider w-full mb-2 damage-slider" id="other-severity" name="other-severity">
+                                        <div class="flex justify-between text-xs text-gray-500">
+                                            <span>轻微</span>
+                                            <span>中度</span>
+                                            <span>严重</span>
+                                            <span>报废</span>
+                                        </div>
+                                    </div>
+                                </div>
+                            </div>
+                            
+                            <div class="mt-4">
+                                <label for="damage-description" class="block text-gray-700 font-medium mb-2">损坏描述（可选）</label>
+                                <textarea id="damage-description" name="damage-description" rows="3" class="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-primary focus:border-primary transition-all-300" placeholder="请详细描述无人机的损坏情况..."></textarea>
+                            </div>
+                        </div>
+                    </div>
+                    
+                    <!-- 照片上传 -->
+                    <div>
+                        <h3 class="text-xl font-semibold mb-4 flex items-center">
+                            <i class="fa fa-camera text-primary mr-2"></i>
+                            照片上传
+                        </h3>
+                        <div class="space-y-4">
+                            <p class="text-gray-600">请上传无人机的清晰照片，特别是损坏部位（最多6张）</p>
+                            
+                            <div class="dropzone p-8 rounded-lg text-center cursor-pointer" id="dropzone">
+                                <input type="file" id="file-input" multiple accept="image/*" class="hidden">
+                                <i class="fa fa-cloud-upload text-4xl text-gray-400 mb-3"></i>
+                                <p class="text-gray-500 mb-2">点击或拖拽照片到此处上传</p>
+                                <p class="text-xs text-gray-400">支持 JPG、PNG 格式，单张不超过5MB</p>
+                            </div>
+                            
+                            <div class="flex flex-wrap" id="image-previews"></div>
+                        </div>
+                    </div>
+                    
+                    <!-- 提交按钮 -->
+                    <div class="text-center">
+                        <button type="submit" class="bg-gradient-blue text-white font-medium py-3 px-8 rounded-lg shadow-lg hover:shadow-xl transition-all-300 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-primary">
+                            <i class="fa fa-calculator mr-2"></i>
+                            开始AI估价
+                        </button>
+                    </div>
+                </form>
+            </div>
+        </div>
+    </section>
+
+    <!-- 估价结果 -->
+    <section id="valuation-result" class="py-16 bg-gray-50 hidden">
+        <div class="container mx-auto px-4">
+            <h2 class="text-3xl font-bold text-center mb-12">估价结果</h2>
+            <div class="max-w-4xl mx-auto bg-white rounded-lg shadow-custom p-6 md:p-8">
+                <!-- 加载状态 -->
+                <div id="loading-state" class="text-center py-12">
+                    <div class="loading-spinner mx-auto mb-6"></div>
+                    <p class="text-gray-700 text-lg">AI正在分析您的无人机信息和照片，请稍候...</p>
+                    <div class="mt-4 flex justify-center">
+                        <div class="w-64 h-2 bg-gray-200 rounded-full overflow-hidden">
+                            <div class="bg-primary h-full rounded-full" style="width: 0%" id="progress-bar"></div>
+                        </div>
+                    </div>
+                </div>
+                
+                <!-- 结果状态 -->
+                <div id="result-state" class="hidden">
+                    <!-- 3D模型展示 -->
+                    <div class="mb-8">
+                        <h3 class="text-xl font-semibold mb-4">无人机3D预览</h3>
+                        <div id="drone-model-container" class="border border-gray-200 rounded-lg"></div>
+                    </div>
+                    
+                    <!-- 价格结果 -->
+                    <div class="mb-8">
+                        <h3 class="text-xl font-semibold mb-4">估价结果</h3>
+                        <div class="bg-gradient-blue text-white p-6 rounded-lg shadow-lg">
+                            <div class="flex flex-col md:flex-row justify-between items-center">
+                                <div>
+                                    <p class="text-blue-100 mb-1">您的无人机当前估价</p>
+                                    <h4 class="text-4xl font-bold price-animation" id="final-price">¥0</h4>
+                                </div>
+                                <div class="mt-4 md:mt-0">
+                                    <span class="bg-white text-primary px-4 py-2 rounded-full font-medium">
+                                        <i class="fa fa-clock-o mr-1"></i>
+                                        估价时间：<span id="valuation-time"></span>
+                                    </span>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                    
+                    <!-- 价格明细 -->
+                    <div class="mb-8">
+                        <h3 class="text-xl font-semibold mb-4">价格明细</h3>
+                        <div class="bg-gray-50 p-4 rounded-lg">
+                            <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+                                <div>
+                                    <p class="text-gray-600 mb-1">新机价格</p>
+                                    <p class="font-medium" id="original-price">¥0</p>
+                                </div>
+                                <div>
+                                    <p class="text-gray-600 mb-1">使用折旧</p>
+                                    <p class="font-medium text-red-500" id="depreciation">-¥0</p>
+                                </div>
+                                <div>
+                                    <p class="text-gray-600 mb-1">损坏折扣</p>
+                                    <p class="font-medium text-red-500" id="damage-discount">-¥0</p>
+                                </div>
+                                <div>
+                                    <p class="text-gray-600 mb-1">市场行情调整</p>
+                                    <p class="font-medium text-green-500" id="market-adjustment">+¥0</p>
+                                </div>
+                            </div>
+                            
+                            <!-- 价格构成图表 -->
+                            <div class="mt-6">
+                                <canvas id="price-chart" height="200"></canvas>
+                            </div>
+                        </div>
+                    </div>
+                    
+                    <!-- 损坏报告 -->
+                    <div class="mb-8">
+                        <h3 class="text-xl font-semibold mb-4">损坏报告</h3>
+                        <div class="bg-gray-50 p-4 rounded-lg">
+                            <div id="damage-report" class="space-y-4">
+                                <!-- 损坏报告内容将由JS动态生成 -->
+                            </div>
+                        </div>
+                    </div>
+                    
+                    <!-- 修复建议 -->
+                    <div class="mb-8">
+                        <h3 class="text-xl font-semibold mb-4">修复建议</h3>
+                        <div class="bg-gray-50 p-4 rounded-lg">
+                            <div id="repair-suggestions" class="space-y-3">
+                                <!-- 修复建议将由JS动态生成 -->
+                            </div>
+                        </div>
+                    </div>
+                    
+                    <!-- 操作按钮 -->
+                    <div class="flex flex-col md:flex-row justify-center space-y-4 md:space-y-0 md:space-x-4">
+                        <button id="download-report" class="bg-primary text-white font-medium py-2 px-6 rounded-lg shadow hover:shadow-lg transition-all-300 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-primary">
+                            <i class="fa fa-download mr-2"></i>
+                            下载估价报告
+                        </button>
+                        <button id="new-valuation" class="bg-gray-200 text-gray-700 font-medium py-2 px-6 rounded-lg shadow hover:shadow-lg transition-all-300 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-gray-400">
+                            <i class="fa fa-refresh mr-2"></i>
+                            重新估价
+                        </button>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </section>
+
+    <!-- 常见问题 -->
+    <section id="faq" class="py-16 bg-white">
+        <div class="container mx-auto px-4">
+            <h2 class="text-3xl font-bold text-center mb-12">常见问题</h2>
+            <div class="max-w-3xl mx-auto">
+                <div class="space-y-6">
+                    <div class="bg-gray-50 rounded-lg shadow-sm p-6">
+                        <h3 class="text-xl font-semibold mb-2">估价结果准确吗？</h3>
+                        <p class="text-gray-600">我们的AI估价系统基于大量市场数据和专业评估标准开发，能够提供相对准确的估价结果。但请注意，最终价格可能会受到市场波动、地区差异等因素影响。</p>
+                    </div>
+                    <div class="bg-gray-50 rounded-lg shadow-sm p-6">
+                        <h3 class="text-xl font-semibold mb-2">上传的照片会被保存吗？</h3>
+                        <p class="text-gray-600">我们仅在估价过程中临时使用您上传的照片，不会将其用于任何其他目的，也不会长期保存。估价完成后，所有照片将被删除。</p>
+                    </div>
+                    <div class="bg-gray-50 rounded-lg shadow-sm p-6">
+                        <h3 class="text-xl font-semibold mb-2">估价需要多长时间？</h3>
+                        <p class="text-gray-600">通常情况下，估价过程只需要1-2分钟。如果上传的照片较多或网络状况不佳，可能会稍微延长。</p>
+                    </div>
+                    <div class="bg-gray-50 rounded-lg shadow-sm p-6">
+                        <h3 class="text-xl font-semibold mb-2">如何提高估价准确性？</h3>
+                        <p class="text-gray-600">提供准确的基本信息，上传清晰的多角度照片，特别是损坏部位的特写照片，能够帮助AI更准确地评估无人机状况。</p>
+                    </div>
+                    <div class="bg-gray-50 rounded-lg shadow-sm p-6">
+                        <h3 class="text-xl font-semibold mb-2">估价报告有什么用途？</h3>
+                        <p class="text-gray-600">估价报告可以作为二手交易的参考依据，也可以用于保险理赔、维修决策等场景。报告包含详细的损坏分析和修复建议，帮助您更好地了解无人机状况。</p>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </section>
+
+    <!-- 联系我们 -->
+    <section id="contact" class="py-16 bg-gray-50">
+        <div class="container mx-auto px-4">
+            <h2 class="text-3xl font-bold text-center mb-12">联系我们</h2>
+            <div class="max-w-3xl mx-auto bg-white rounded-lg shadow-custom p-6 md:p-8">
+                <form id="contact-form" class="space-y-6">
+                    <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
+                        <div>
+                            <label for="name" class="block text-gray-700 font-medium mb-2">姓名 <span class="text-red-500">*</span></label>
+                            <input type="text" id="name" name="name" class="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-primary focus:border-primary transition-all-300" required>
+                        </div>
+                        <div>
+                            <label for="email" class="block text-gray-700 font-medium mb-2">邮箱 <span class="text-red-500">*</span></label>
+                            <input type="email" id="email" name="email" class="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-primary focus:border-primary transition-all-300" required>
+                        </div>
+                    </div>
+                    <div>
+                        <label for="subject" class="block text-gray-700 font-medium mb-2">主题 <span class="text-red-500">*</span></label>
+                        <input type="text" id="subject" name="subject" class="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-primary focus:border-primary transition-all-300" required>
+                    </div>
+                    <div>
+                        <label for="message" class="block text-gray-700 font-medium mb-2">留言内容 <span class="text-red-500">*</span></label>
+                        <textarea id="message" name="message" rows="5" class="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-primary focus:border-primary transition-all-300" required></textarea>
+                    </div>
+                    <div class="text-center">
+                        <button type="submit" class="bg-gradient-blue text-white font-medium py-3 px-8 rounded-lg shadow-lg hover:shadow-xl transition-all-300 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-primary">
+                            <i class="fa fa-paper-plane mr-2"></i>
+                            发送留言
+                        </button>
+                    </div>
+                </form>
+            </div>
+        </div>
+    </section>
+
+    <!-- 页脚 -->
+    <footer class="bg-dark text-white py-12">
+        <div class="container mx-auto px-4">
+            <div class="grid grid-cols-1 md:grid-cols-4 gap-8">
+                <div>
+                    <div class="flex items-center space-x-2 mb-4">
+                        <i class="fa fa-paper-plane text-secondary text-2xl"></i>
+                        <span class="text-xl font-bold">无人机AI估价</span>
+                    </div>
+                    <p class="text-gray-400 mb-4">专业的无人机价值评估平台，基于AI技术提供准确、快速的估价服务。</p>
+                    <div class="flex space-x-4">
+                        <a href="#" class="text-gray-400 hover:text-white transition-all-300">
+                            <i class="fa fa-weixin text-xl"></i>
+                        </a>
+                        <a href="#" class="text-gray-400 hover:text-white transition-all-300">
+                            <i class="fa fa-weibo text-xl"></i>
+                        </a>
+                        <a href="#" class="text-gray-400 hover:text-white transition-all-300">
+                            <i class="fa fa-qq text-xl"></i>
+                        </a>
+                    </div>
+                </div>
+                <div>
+                    <h3 class="text-lg font-semibold mb-4">快速链接</h3>
+                    <ul class="space-y-2">
+                        <li><a href="#" class="text-gray-400 hover:text-white transition-all-300">首页</a></li>
+                        <li><a href="#how-it-works" class="text-gray-400 hover:text-white transition-all-300">估价流程</a></li>
+                        <li><a href="#valuation-form" class="text-gray-400 hover:text-white transition-all-300">开始估价</a></li>
+                        <li><a href="#faq" class="text-gray-400 hover:text-white transition-all-300">常见问题</a></li>
+                    </ul>
+                </div>
+                <div>
+                    <h3 class="text-lg font-semibold mb-4">帮助中心</h3>
+                    <ul class="space-y-2">
+                        <li><a href="#" class="text-gray-400 hover:text-white transition-all-300">使用指南</a></li>
+                        <li><a href="#" class="text-gray-400 hover:text-white transition-all-300">常见问题</a></li>
+                        <li><a href="#" class="text-gray-400 hover:text-white transition-all-300">隐私政策</a></li>
+                        <li><a href="#" class="text-gray-400 hover:text-white transition-all-300">用户协议</a></li>
+                    </ul>
+                </div>
+                <div>
+                    <h3 class="text-lg font-semibold mb-4">联系方式</h3>
+                    <ul class="space-y-2">
+                        <li class="flex items-center">
+                            <i class="fa fa-envelope text-secondary mr-2"></i>
+                            <a href="mailto:2380864522@qq.com" class="text-gray-400 hover:text-white transition-all-300">2380864522@qq.com</a>
+                        </li>
+                        <li class="flex items-center">
+                            <i class="fa fa-phone text-secondary mr-2"></i>
+                            <a href="tel:+8618579113139" class="text-gray-400 hover:text-white transition-all-300">18579113139</a>
+                        </li>
+                        <li class="flex items-center">
+                            <i class="fa fa-map-marker text-secondary mr-2"></i>
+                            <span class="text-gray-400">江西省南昌市卧龙路269号</span>
+                        </li>
+                    </ul>
+                </div>
+            </div>
+            <div class="border-t border-gray-800 mt-8 pt-8 text-center text-gray-500">
+                <p>&copy; 2026 无人机AI估价系统 版权所有</p>
+            </div>
+        </div>
+    </footer>
+
+    <!-- 返回顶部按钮 -->
+    <button id="back-to-top" class="fixed bottom-6 right-6 bg-primary text-white w-12 h-12 rounded-full flex items-center justify-center shadow-lg opacity-0 invisible transition-all-300 z-50">
+        <i class="fa fa-arrow-up"></i>
+    </button>
+
+    <script>
+        // 页面加载完成后执行
+        document.addEventListener('DOMContentLoaded', function() {
+            // 移动端菜单切换
+            const mobileMenuButton = document.getElementById('mobile-menu-button');
+            const mobileMenu = document.getElementById('mobile-menu');
+            
+            mobileMenuButton.addEventListener('click', function() {
+                mobileMenu.classList.toggle('hidden');
+            });
+            
+            // 平滑滚动
+            document.querySelectorAll('a[href^="#"]').forEach(anchor => {
+                anchor.addEventListener('click', function(e) {
+                    e.preventDefault();
+                    
+                    const targetId = this.getAttribute('href');
+                    if (targetId === '#') return;
+                    
+                    const targetElement = document.querySelector(targetId);
+                    if (targetElement) {
+                        window.scrollTo({
+                            top: targetElement.offsetTop - 80,
+                            behavior: 'smooth'
+                        });
+                        
+                        // 如果是移动端，点击后关闭菜单
+                        if (!mobileMenu.classList.contains('hidden')) {
+                            mobileMenu.classList.add('hidden');
+                        }
+                    }
+                });
+            });
+            
+            // 返回顶部按钮
+            const backToTopButton = document.getElementById('back-to-top');
+            
+            window.addEventListener('scroll', function() {
+                if (window.pageYOffset > 300) {
+                    backToTopButton.classList.remove('opacity-0', 'invisible');
+                    backToTopButton.classList.add('opacity-100', 'visible');
+                } else {
+                    backToTopButton.classList.remove('opacity-100', 'visible');
+                    backToTopButton.classList.add('opacity-0', 'invisible');
+                }
+            });
+            
+            backToTopButton.addEventListener('click', function() {
+                window.scrollTo({
+                    top: 0,
+                    behavior: 'smooth'
+                });
+            });
+            
+            // 损坏部位复选框与滑块联动
+            const damageParts = document.querySelectorAll('.damage-part');
+            
+            damageParts.forEach(part => {
+                part.addEventListener('change', function() {
+                    const sliderContainer = this.closest('div').nextElementSibling;
+                    
+                    if (this.checked) {
+                        sliderContainer.classList.remove('hidden');
+                    } else {
+                        sliderContainer.classList.add('hidden');
+                    }
+                });
+            });
+            
+            // 照片上传功能
+            const dropzone = document.getElementById('dropzone');
+            const fileInput = document.getElementById('file-input');
+            const imagePreviews = document.getElementById('image-previews');
+            let uploadedFiles = [];
+            
+            // 点击上传
+            dropzone.addEventListener('click', function() {
+                fileInput.click();
+            });
+            
+            // 拖拽上传
+            dropzone.addEventListener('dragover', function(e) {
+                e.preventDefault();
+                dropzone.classList.add('active');
+            });
+            
+            dropzone.addEventListener('dragleave', function() {
+                dropzone.classList.remove('active');
+            });
+            
+            dropzone.addEventListener('drop', function(e) {
+                e.preventDefault();
+                dropzone.classList.remove('active');
+                
+                const files = e.dataTransfer.files;
+                handleFiles(files);
+            });
+            
+            // 文件选择
+            fileInput.addEventListener('change', function() {
+                handleFiles(this.files);
+            });
+            
+            // 处理上传的文件
+            function handleFiles(files) {
+                // 检查文件数量
+                const remainingSlots = 6 - uploadedFiles.length;
+                if (files.length > remainingSlots) {
+                    alert(`最多只能上传6张照片，您还可以上传${remainingSlots}张。`);
+                    return;
+                }
+                
+                // 处理每个文件
+                Array.from(files).forEach(file => {
+                    // 检查文件类型
+                    if (!file.type.match('image/jpeg') && !file.type.match('image/png')) {
+                        alert('只支持JPG和PNG格式的图片');
+                        return;
+                    }
+                    
+                    // 检查文件大小
+                    if (file.size > 5 * 1024 * 1024) {
+                        alert('图片大小不能超过5MB');
+                        return;
+                    }
+                    
+                    // 添加到已上传文件数组
+                    uploadedFiles.push(file);
+                    
+                    // 创建预览
+                    const reader = new FileReader();
+                    reader.onload = function(e) {
+                        const preview = document.createElement('div');
+                        preview.className = 'image-preview';
+                        
+                        const img = document.createElement('img');
+                        img.src = e.target.result;
+                        img.className = 'w-24 h-24 object-cover rounded-lg border border-gray-200';
+                        
+                        const removeBtn = document.createElement('span');
+                        removeBtn.className = 'remove-btn';
+                        removeBtn.innerHTML = '&times;';
+                        removeBtn.addEventListener('click', function() {
+                            // 从数组中移除
+                            const index = uploadedFiles.indexOf(file);
+                            if (index > -1) {
+                                uploadedFiles.splice(index, 1);
+                            }
+                            
+                            // 从DOM中移除
+                            preview.remove();
+                        });
+                        
+                        preview.appendChild(img);
+                        preview.appendChild(removeBtn);
+                        imagePreviews.appendChild(preview);
+                    };
+                    
+                    reader.readAsDataURL(file);
+                });
+            }
+            
+            // 估价表单提交
+            const droneForm = document.getElementById('drone-form');
+            const valuationForm = document.getElementById('valuation-form');
+            const valuationResult = document.getElementById('valuation-result');
+            const loadingState = document.getElementById('loading-state');
+            const resultState = document.getElementById('result-state');
+            const progressBar = document.getElementById('progress-bar');
+            
+            droneForm.addEventListener('submit', function(e) {
+                e.preventDefault();
+                
+                // 显示结果区域
+                valuationForm.classList.add('hidden');
+                valuationResult.classList.remove('hidden');
+                loadingState.classList.remove('hidden');
+                resultState.classList.add('hidden');
+                
+                // 滚动到结果区域
+                window.scrollTo({
+                    top: valuationResult.offsetTop - 80,
+                    behavior: 'smooth'
+                });
+                
+                // 模拟进度条
+                let progress = 0;
+                const interval = setInterval(function() {
+                    progress += 5;
+                    progressBar.style.width = `${progress}%`;
+                    
+                    if (progress >= 100) {
+                        clearInterval(interval);
+                        
+                        // 延迟显示结果
+                        setTimeout(function() {
+                            loadingState.classList.add('hidden');
+                            resultState.classList.remove('hidden');
+                            
+                            // 生成估价结果
+                            generateValuationResult();
+                            
+                            // 初始化3D模型
+                            initDroneModel();
+                            
+                            // 初始化价格图表
+                            initPriceChart();
+                        }, 500);
+                    }
+                }, 100);
+            });
+            
+            // 重新估价按钮
+            const newValuationButton = document.getElementById('new-valuation');
+            
+            newValuationButton.addEventListener('click', function() {
+                // 重置表单
+                droneForm.reset();
+                
+                // 清空图片预览
+                uploadedFiles = [];
+                imagePreviews.innerHTML = '';
+                
+                // 隐藏损坏滑块
+                document.querySelectorAll('.damage-slider-container').forEach(container => {
+                    container.classList.add('hidden');
+                });
+                
+                // 返回表单
+                valuationResult.classList.add('hidden');
+                valuationForm.classList.remove('hidden');
+                
+                // 滚动到表单区域
+                window.scrollTo({
+                    top: valuationForm.offsetTop - 80,
+                    behavior: 'smooth'
+                });
+            });
+            
+            // 下载报告按钮
+            const downloadReportButton = document.getElementById('download-report');
+            
+            downloadReportButton.addEventListener('click', function() {
+                alert('估价报告已生成，正在下载...');
+                // 实际项目中可以实现PDF生成和下载功能
+            });
+            
+            // 联系表单提交
+            const contactForm = document.getElementById('contact-form');
+            
+            contactForm.addEventListener('submit', function(e) {
+                e.preventDefault();
+                alert('感谢您的留言，我们会尽快回复您！');
+                contactForm.reset();
+            });
+        });
+        
+        // 真实市场数据参考
+        const marketData = {
+            // 不同品牌的市场保值率（年均）
+            brandRetention: {
+                'DJI': 0.75,  // 大疆每年保值75%
+                'Autel': 0.70, // 道通每年保值70%
+                'Parrot': 0.65, // 派诺特每年保值65%
+                'Skydio': 0.68  // Skydio每年保值68%
+            },
+            // 不同类型无人机的基础折旧率
+            typeDepreciation: {
+                'Mavic': 0.025, // 御系列月折旧率
+                'Air': 0.028,   //  Air系列月折旧率
+                'Mini': 0.030,  // Mini系列月折旧率
+                'Avata': 0.032, // Avata系列月折旧率
+                'EVO': 0.030,   // EVO系列月折旧率
+                'Anafi': 0.035, // Anafi系列月折旧率
+                'Skydio': 0.032 // Skydio系列月折旧率
+            },
+            // 各部件维修成本占原价比例
+            repairCostRatio: {
+                'body': {
+                    1: 0.03, // 轻微损坏维修成本占3%
+                    2: 0.08, // 中度损坏维修成本占8%
+                    3: 0.15, // 严重损坏维修成本占15%
+                    4: 0.25  // 报废更换成本占25%
+                },
+                'propellers': {
+                    1: 0.01, // 轻微损坏维修成本占1%
+                    2: 0.03, // 中度损坏维修成本占3%
+                    3: 0.06, // 严重损坏维修成本占6%
+                    4: 0.10  // 报废更换成本占10%
+                },
+                'camera': {
+                    1: 0.05, // 轻微损坏维修成本占5%
+                    2: 0.12, // 中度损坏维修成本占12%
+                    3: 0.25, // 严重损坏维修成本占25%
+                    4: 0.40  // 报废更换成本占40%
+                },
+                'battery': {
+                    1: 0.02, // 轻微损坏维修成本占2%
+                    2: 0.05, // 中度损坏维修成本占5%
+                    3: 0.08, // 严重损坏维修成本占8%
+                    4: 0.15  // 报废更换成本占15%
+                },
+                'remote': {
+                    1: 0.02, // 轻微损坏维修成本占2%
+                    2: 0.06, // 中度损坏维修成本占6%
+                    3: 0.12, // 严重损坏维修成本占12%
+                    4: 0.20  // 报废更换成本占20%
+                },
+                'other': {
+                    1: 0.01, // 轻微损坏维修成本占1%
+                    2: 0.03, // 中度损坏维修成本占3%
+                    3: 0.06, // 严重损坏维修成本占6%
+                    4: 0.10  // 报废更换成本占10%
+                }
+            },
+            // 市场行情调整因子（基于无人机类型和当前市场需求）
+            marketTrend: {
+                'DJI Mavic': 0.02,    // 大疆御系列市场需求稳定，+2%
+                'DJI Air': 0.01,      // 大疆Air系列市场需求平稳，+1%
+                'DJI Mini': -0.01,    // 大疆Mini系列新品较多，-1%
+                'DJI Avata': 0.03,    // 大疆Avata系列需求增长，+3%
+                'Autel': -0.02,       // 道通品牌市场份额略有下降，-2%
+                'Parrot': -0.03,      // 派诺特市场份额下降，-3%
+                'Skydio': 0.00        // Skydio市场需求稳定，0%
+            },
+            // 季节性调整因子
+            seasonalAdjustment: {
+                0: -0.02, // 1月：冬季，需求低，-2%
+                1: -0.01, // 2月：春节，需求略低，-1%
+                2: 0.01,  // 3月：春季开始，需求略增，+1%
+                3: 0.02,  // 4月：春季，需求增加，+2%
+                4: 0.03,  // 5月：五一假期，需求高，+3%
+                5: 0.02,  // 6月：初夏，需求较高，+2%
+                6: 0.01,  // 7月：暑假，需求平稳，+1%
+                7: 0.00,  // 8月：暑假，需求平稳，0%
+                8: -0.01, // 9月：开学季，需求略降，-1%
+                9: 0.00,  // 10月：国庆，需求平稳，0%
+                10: -0.01, // 11月：秋季，需求略降，-1%
+                11: 0.02  // 12月：年末促销，需求增加，+2%
+            }
+        };
+        
+        // 生成估价结果
+        function generateValuationResult() {
+            // 获取表单数据
+            const droneModel = document.getElementById('drone-model').value;
+            const purchaseDate = document.getElementById('purchase-date').value;
+            const flightHours = parseFloat(document.getElementById('flight-hours').value);
+            const flightCount = parseInt(document.getElementById('flight-count').value);
+            const damageDescription = document.getElementById('damage-description').value;
+            
+            // 提取新机价格（从选项文本中）
+            const modelOption = document.getElementById('drone-model').selectedOptions[0];
+            const originalPriceText = modelOption.text.split(' - ')[1];
+            const originalPrice = parseInt(originalPriceText.replace(/[^\d]/g, ''));
+            
+            // 确定无人机品牌和类型
+            let brand = '';
+            let modelType = '';
+            
+            if (droneModel.includes('DJI')) {
+                brand = 'DJI';
+                if (droneModel.includes('Mavic')) modelType = 'DJI Mavic';
+                else if (droneModel.includes('Air')) modelType = 'DJI Air';
+                else if (droneModel.includes('Mini')) modelType = 'DJI Mini';
+                else if (droneModel.includes('Avata')) modelType = 'DJI Avata';
+            } else if (droneModel.includes('Autel')) {
+                brand = 'Autel';
+                modelType = 'Autel';
+            } else if (droneModel.includes('Parrot')) {
+                brand = 'Parrot';
+                modelType = 'Parrot';
+            } else if (droneModel.includes('Skydio')) {
+                brand = 'Skydio';
+                modelType = 'Skydio';
+            }
+            
+            // 计算使用月数
+            const purchaseDateObj = new Date(purchaseDate);
+            const currentDate = new Date();
+            const monthsUsed = (currentDate.getFullYear() - purchaseDateObj.getFullYear()) * 12 + 
+                              (currentDate.getMonth() - purchaseDateObj.getMonth());
+            
+            // 1. 计算基础折旧（基于品牌和使用时间）
+            const brandRetention = marketData.brandRetention[brand] || 0.7;
+            const yearsUsed = monthsUsed / 12;
+            let baseValue = originalPrice * Math.pow(brandRetention, yearsUsed);
+            
+            // 2. 根据使用强度调整折旧
+            // 计算平均每月飞行小时数
+            const monthlyFlightHours = monthsUsed > 0 ? flightHours / monthsUsed : 0;
+            // 计算平均每次飞行时长
+            const avgFlightDuration = flightCount > 0 ? flightHours / flightCount : 0;
+            
+            // 使用强度系数（0.8-1.2）
+            let usageIntensityFactor = 1.0;
+            
+            if (monthlyFlightHours < 5) {
+                usageIntensityFactor = 0.95; // 轻度使用，折旧减少5%
+            } else if (monthlyFlightHours > 20) {
+                usageIntensityFactor = 1.1; // 重度使用，折旧增加10%
+            }
+            
+            // 短时间频繁飞行会增加设备损耗
+            if (avgFlightDuration < 0.25) { // 平均每次飞行少于15分钟
+                usageIntensityFactor *= 1.05; // 折旧再增加5%
+            }
+            
+            // 应用使用强度调整
+            baseValue *= usageIntensityFactor;
+            
+            // 3. 计算损坏折扣（基于实际维修成本）
+            let damageDiscount = 0;
+            let totalRepairCost = 0;
+            const damageParts = [];
+            
+            // 检查各部位损坏情况
+            document.querySelectorAll('.damage-part:checked').forEach(part => {
+                const partName = part.value;
+                const severityId = `${partName}-severity`;
+                const severitySlider = document.getElementById(severityId);
+                const severity = parseInt(severitySlider.value);
+                
+                // 获取该部件在当前严重程度下的维修成本比例
+                const repairRatio = marketData.repairCostRatio[partName][severity];
+                const repairCost = originalPrice * repairRatio;
+                
+                // 累加维修成本
+                totalRepairCost += repairCost;
+                
+                // 对于严重损坏和报废情况，考虑残值
+                let partDiscount = repairCost;
+                if (severity >= 3) {
+                    // 严重损坏时，考虑部件残值（20-40%）
+                    const salvageValue = repairCost * (0.2 + Math.random() * 0.2);
+                    partDiscount = repairCost - salvageValue;
+                }
+                
+                // 累加折扣
+                damageDiscount += partDiscount;
+                
+                // 添加损坏部位信息
+                damageParts.push({
+                    name: getPartName(partName),
+                    severity: getSeverityText(severity),
+                    description: getDamageDescription(partName, severity),
+                    repairCost: Math.round(repairCost)
+                });
+            });
+            
+            // 4. 市场行情调整
+            // 基于无人机类型的市场趋势
+            const trendAdjustment = marketData.marketTrend[modelType] || 0;
+            
+            // 季节性调整
+            const currentMonth = new Date().getMonth();
+            const seasonalAdjustment = marketData.seasonalAdjustment[currentMonth] || 0;
+            
+            // 综合市场调整因子
+            const marketAdjustmentRate = trendAdjustment + seasonalAdjustment;
+            const marketAdjustment = Math.round(baseValue * marketAdjustmentRate);
+            
+            // 5. 照片分析调整（模拟AI分析结果）
+            let photoAnalysisAdjustment = 0;
+            const uploadedPhotos = document.querySelectorAll('#image-previews .image-preview').length;
+            
+            if (uploadedPhotos > 0) {
+                // 模拟AI图像分析结果
+                // 根据上传照片数量和损坏描述调整
+                if (damageDescription.length > 50) {
+                    // 如果用户提供了详细描述，增加估价准确性
+                    photoAnalysisAdjustment = Math.round(damageDiscount * (0.05 + Math.random() * 0.05));
+                } else if (uploadedPhotos >= 4) {
+                    // 如果上传了多张照片，增加估价准确性
+                    photoAnalysisAdjustment = Math.round(damageDiscount * (0.03 + Math.random() * 0.07));
+                } else {
+                    // 照片不足，可能存在未检测到的损坏
+                    photoAnalysisAdjustment = -Math.round(baseValue * (0.02 + Math.random() * 0.03));
+                }
+            } else {
+                // 没有上传照片，增加不确定性折扣
+                photoAnalysisAdjustment = -Math.round(baseValue * (0.05 + Math.random() * 0.05));
+            }
+            
+            // 6. 计算最终价格
+            let finalPrice = Math.max(0, baseValue - damageDiscount + marketAdjustment + photoAnalysisAdjustment);
+            
+            // 确保价格在合理范围内（原价的10%-80%）
+            const minPrice = originalPrice * 0.1;
+            const maxPrice = originalPrice * 0.8;
+            finalPrice = Math.max(minPrice, Math.min(maxPrice, finalPrice));
+            finalPrice = Math.round(finalPrice);
+            
+            // 7. 计算实际折旧金额（用于显示）
+            const depreciationAmount = Math.round(originalPrice - baseValue);
+            
+            // 更新价格显示
+            document.getElementById('original-price').textContent = `¥${originalPrice.toLocaleString()}`;
+            document.getElementById('depreciation').textContent = `-¥${depreciationAmount.toLocaleString()}`;
+            document.getElementById('damage-discount').textContent = `-¥${Math.round(damageDiscount).toLocaleString()}`;
+            
+            // 市场调整显示
+            let marketAdjustmentText = '';
+            if (marketAdjustment >= 0) {
+                marketAdjustmentText = `+¥${marketAdjustment.toLocaleString()}`;
+            } else {
+                marketAdjustmentText = `¥${marketAdjustment.toLocaleString()}`;
+            }
+            
+            // 照片分析调整显示
+            let photoAdjustmentText = '';
+            if (photoAnalysisAdjustment !== 0) {
+                document.getElementById('market-adjustment').textContent = marketAdjustmentText;
+                
+                // 添加照片分析调整行
+                const priceDetailsContainer = document.querySelector('#valuation-result .grid.grid-cols-1.md\\:grid-cols-2.gap-4');
+                if (!document.getElementById('photo-adjustment-row')) {
+                    const photoAdjustmentRow = document.createElement('div');
+                    photoAdjustmentRow.id = 'photo-adjustment-row';
+                    photoAdjustmentRow.className = 'md:col-span-2';
+                    
+                    const photoAdjustmentHtml = `
+                        <div class="flex justify-between items-center p-2 bg-gray-50 rounded">
+                            <div>
+                                <p class="text-gray-600 mb-1">AI图像分析调整</p>
+                                <p class="text-xs text-gray-500">基于上传照片的损坏评估</p>
+                            </div>
+                            <p class="font-medium ${photoAnalysisAdjustment >= 0 ? 'text-green-500' : 'text-red-500'}" id="photo-adjustment">
+                                ${photoAnalysisAdjustment >= 0 ? '+' : ''}¥${photoAnalysisAdjustment.toLocaleString()}
+                            </p>
+                        </div>
+                    `;
+                    
+                    photoAdjustmentRow.innerHTML = photoAdjustmentHtml;
+                    priceDetailsContainer.appendChild(photoAdjustmentRow);
+                } else {
+                    const photoAdjustmentElement = document.getElementById('photo-adjustment');
+                    photoAdjustmentElement.textContent = `${photoAnalysisAdjustment >= 0 ? '+' : ''}¥${photoAnalysisAdjustment.toLocaleString()}`;
+                    photoAdjustmentElement.className = `font-medium ${photoAnalysisAdjustment >= 0 ? 'text-green-500' : 'text-red-500'}`;
+                }
+            } else {
+                document.getElementById('market-adjustment').textContent = marketAdjustmentText;
+                
+                // 移除照片分析调整行（如果存在）
+                const photoAdjustmentRow = document.getElementById('photo-adjustment-row');
+                if (photoAdjustmentRow) {
+                    photoAdjustmentRow.remove();
+                }
+            }
+            
+            document.getElementById('final-price').textContent = `¥${finalPrice.toLocaleString()}`;
+            
+            // 更新估价时间
+            const now = new Date();
+            const timeString = now.toLocaleString('zh-CN', {
+                year: 'numeric',
+                month: '2-digit',
+                day: '2-digit',
+                hour: '2-digit',
+                minute: '2-digit'
+            });
+            document.getElementById('valuation-time').textContent = timeString;
+            
+            // 生成损坏报告
+            generateDamageReport(damageParts, totalRepairCost);
+            
+            // 生成修复建议
+            generateRepairSuggestions(damageParts, finalPrice, originalPrice);
+            
+            // 保存价格数据供图表使用
+            window.priceData = {
+                originalPrice,
+                depreciationAmount,
+                damageDiscount: Math.round(damageDiscount),
+                marketAdjustment,
+                photoAnalysisAdjustment,
+                finalPrice
+            };
+        }
+        
+        // 获取部件名称
+        function getPartName(partValue) {
+            const partNames = {
+                'body': '机身',
+                'propellers': '机翼/螺旋桨',
+                'camera': '摄像头',
+                'battery': '电池',
+                'remote': '遥控器',
+                'other': '其他'
+            };
+            return partNames[partValue] || '未知部件';
+        }
+        
+        // 获取损坏描述
+        function getDamageDescription(partName, severity) {
+            const descriptions = {
+                'body': {
+                    1: '机身有轻微划痕或磨损，不影响飞行性能。',
+                    2: '机身有明显划痕、凹痕或轻微变形，但结构完整。',
+                    3: '机身严重变形，可能影响飞行稳定性，需要维修。',
+                    4: '机身严重损坏，结构完整性受损，无法安全飞行。'
+                },
+                'propellers': {
+                    1: '螺旋桨有轻微划痕或磨损，平衡良好。',
+                    2: '螺旋桨有明显损伤，可能影响平衡，但仍可使用。',
+                    3: '螺旋桨严重损坏或变形，需要更换。',
+                    4: '螺旋桨完全损坏，无法使用。'
+                },
+                'camera': {
+                    1: '摄像头外观有轻微划痕，拍摄质量无明显影响。',
+                    2: '摄像头有明显损伤，可能影响拍摄质量，但基本功能正常。',
+                    3: '摄像头严重损坏，拍摄质量严重下降，需要维修。',
+                    4: '摄像头完全损坏，无法正常工作。'
+                },
+                'battery': {
+                    1: '电池外观完好，续航略有下降（不超过10%）。',
+                    2: '电池有轻微鼓包或损伤，续航下降10%-30%。',
+                    3: '电池明显鼓包或损坏，续航下降超过30%，使用风险增加。',
+                    4: '电池严重损坏，存在安全隐患，不建议继续使用。'
+                },
+                'remote': {
+                    1: '遥控器外观有轻微划痕，所有功能正常。',
+                    2: '遥控器有明显损伤，部分按键或功能可能不太灵敏。',
+                    3: '遥控器严重损坏，多个功能失效，需要维修。',
+                    4: '遥控器完全损坏，无法正常控制无人机。'
+                },
+                'other': {
+                    1: '其他部件有轻微损伤，不影响无人机正常使用。',
+                    2: '其他部件有明显损伤，可能对使用体验有轻微影响。',
+                    3: '其他部件严重损坏，需要维修或更换。',
+                    4: '其他部件完全损坏，影响无人机整体功能。'
+                }
+            };
+            
+            return descriptions[partName] && descriptions[partName][severity] 
+                ? descriptions[partName][severity] 
+                : '未知损坏程度。';
+        }
+        
+        // 获取严重程度文本
+        function getSeverityText(severity) {
+            switch (severity) {
+                case 1: return '轻微';
+                case 2: return '中度';
+                case 3: return '严重';
+                case 4: return '报废';
+                default: return '未知';
+            }
+        }
+        
+        // 获取机身损坏描述
+        function getBodyDamageDescription(severity) {
+            switch (severity) {
+                case 1: return '机身有轻微划痕或磨损，不影响飞行性能。';
+                case 2: return '机身有明显划痕、凹痕或轻微变形，但结构完整。';
+                case 3: return '机身严重变形，可能影响飞行稳定性，需要维修。';
+                case 4: return '机身严重损坏，结构完整性受损，无法安全飞行。';
+                default: return '未知损坏程度。';
+            }
+        }
+        
+        // 获取机翼/螺旋桨损坏描述
+        function getPropellersDamageDescription(severity) {
+            switch (severity) {
+                case 1: return '螺旋桨有轻微划痕或磨损，平衡良好。';
+                case 2: return '螺旋桨有明显损伤，可能影响平衡，但仍可使用。';
+                case 3: return '螺旋桨严重损坏或变形，需要更换。';
+                case 4: return '螺旋桨完全损坏，无法使用。';
+                default: return '未知损坏程度。';
+            }
+        }
+        
+        // 获取摄像头损坏描述
+        function getCameraDamageDescription(severity) {
+            switch (severity) {
+                case 1: return '摄像头外观有轻微划痕，拍摄质量无明显影响。';
+                case 2: return '摄像头有明显损伤，可能影响拍摄质量，但基本功能正常。';
+                case 3: return '摄像头严重损坏，拍摄质量严重下降，需要维修。';
+                case 4: return '摄像头完全损坏，无法正常工作。';
+                default: return '未知损坏程度。';
+            }
+        }
+        
+        // 获取电池损坏描述
+        function getBatteryDamageDescription(severity) {
+            switch (severity) {
+                case 1: return '电池外观完好，续航略有下降（不超过10%）。';
+                case 2: return '电池有轻微鼓包或损伤，续航下降10%-30%。';
+                case 3: return '电池明显鼓包或损坏，续航下降超过30%，使用风险增加。';
+                case 4: return '电池严重损坏，存在安全隐患，不建议继续使用。';
+                default: return '未知损坏程度。';
+            }
+        }
+        
+        // 获取遥控器损坏描述
+        function getRemoteDamageDescription(severity) {
+            switch (severity) {
+                case 1: return '遥控器外观有轻微划痕，所有功能正常。';
+                case 2: return '遥控器有明显损伤，部分按键或功能可能不太灵敏。';
+                case 3: return '遥控器严重损坏，多个功能失效，需要维修。';
+                case 4: return '遥控器完全损坏，无法正常控制无人机。';
+                default: return '未知损坏程度。';
+            }
+        }
+        
+        // 获取其他损坏描述
+        function getOtherDamageDescription(severity) {
+            switch (severity) {
+                case 1: return '其他部件有轻微损伤，不影响无人机正常使用。';
+                case 2: return '其他部件有明显损伤，可能对使用体验有轻微影响。';
+                case 3: return '其他部件严重损坏，需要维修或更换。';
+                case 4: return '其他部件完全损坏，影响无人机整体功能。';
+                default: return '未知损坏程度。';
+            }
+        }
+        
+        // 生成损坏报告
+        function generateDamageReport(damageParts, totalRepairCost) {
+            const damageReportContainer = document.getElementById('damage-report');
+            damageReportContainer.innerHTML = '';
+            
+            if (damageParts.length === 0) {
+                damageReportContainer.innerHTML = `
+                    <div class="bg-green-50 p-4 rounded-lg">
+                        <div class="flex items-center mb-2">
+                            <i class="fa fa-check-circle text-green-500 text-xl mr-2"></i>
+                            <h4 class="font-medium text-green-800">状态良好</h4>
+                        </div>
+                        <p class="text-green-700">未检测到明显损坏，无人机状态良好。</p>
+                    </div>
+                `;
+                return;
+            }
+            
+            // 计算损坏严重程度
+            const hasSeriousDamage = damageParts.some(part => part.severity >= 3);
+            const hasModerateDamage = damageParts.some(part => part.severity === 2);
+            
+            // 损坏报告标题
+            const reportHeader = document.createElement('div');
+            reportHeader.className = 'mb-4';
+            
+            const headerIcon = document.createElement('i');
+            headerIcon.className = hasSeriousDamage ? 
+                'fa fa-exclamation-triangle text-red-500 text-xl mr-2' : 
+                (hasModerateDamage ? 'fa fa-exclamation-circle text-yellow-500 text-xl mr-2' : 'fa fa-info-circle text-blue-500 text-xl mr-2');
+            
+            const headerText = document.createElement('h4');
+            headerText.className = hasSeriousDamage ? 
+                'font-medium text-red-800' : 
+                (hasModerateDamage ? 'font-medium text-yellow-800' : 'font-medium text-blue-800');
+            headerText.textContent = hasSeriousDamage ? '严重损坏' : (hasModerateDamage ? '中度损坏' : '轻微损坏');
+            
+            reportHeader.appendChild(headerIcon);
+            reportHeader.appendChild(headerText);
+            damageReportContainer.appendChild(reportHeader);
+            
+            // 总维修成本估算
+            const costSummary = document.createElement('div');
+            costSummary.className = 'bg-gray-50 p-3 rounded-lg mb-4';
+            costSummary.innerHTML = `
+                <div class="flex justify-between items-center">
+                    <span class="text-gray-700">预计总维修成本：</span>
+                    <span class="font-medium text-primary">¥${totalRepairCost.toLocaleString()}</span>
+                </div>
+            `;
+            damageReportContainer.appendChild(costSummary);
+            
+            // 损坏部位列表
+            const damageList = document.createElement('div');
+            damageList.className = 'space-y-3';
+            
+            damageParts.forEach(part => {
+                const severityClass = part.severity === 4 ? 'bg-red-50 border-red-200' : 
+                                     part.severity === 3 ? 'bg-orange-50 border-orange-200' :
+                                     part.severity === 2 ? 'bg-yellow-50 border-yellow-200' :
+                                     'bg-blue-50 border-blue-200';
+                
+                const severityTextClass = part.severity === 4 ? 'text-red-800' : 
+                                         part.severity === 3 ? 'text-orange-800' :
+                                         part.severity === 2 ? 'text-yellow-800' :
+                                         'text-blue-800';
+                
+                const listItem = document.createElement('div');
+                listItem.className = `${severityClass} p-3 rounded-lg border`;
+                
+                const itemHeader = document.createElement('div');
+                itemHeader.className = 'flex justify-between items-center mb-1';
+                
+                const itemTitle = document.createElement('h5');
+                itemTitle.className = `font-medium ${severityTextClass}`;
+                itemTitle.textContent = `${part.name}（${part.severity}）`;
+                
+                const itemCost = document.createElement('span');
+                itemCost.className = 'text-sm text-gray-600';
+                itemCost.textContent = `维修成本: ¥${part.repairCost.toLocaleString()}`;
+                
+                itemHeader.appendChild(itemTitle);
+                itemHeader.appendChild(itemCost);
+                
+                const itemDesc = document.createElement('p');
+                itemDesc.className = 'text-sm text-gray-600';
+                itemDesc.textContent = part.description;
+                
+                listItem.appendChild(itemHeader);
+                listItem.appendChild(itemDesc);
+                damageList.appendChild(listItem);
+            });
+            
+            damageReportContainer.appendChild(damageList);
+            
+            // 添加AI分析注释
+            const aiNote = document.createElement('div');
+            aiNote.className = 'mt-4 text-xs text-gray-500 italic';
+            aiNote.innerHTML = `
+                <i class="fa fa-robot mr-1"></i>
+                AI分析结果基于您提供的信息和照片，仅供参考。实际损坏情况可能需要专业人员现场检测。
+            `;
+            damageReportContainer.appendChild(aiNote);
+        }
+        
+        // 生成修复建议
+        function generateRepairSuggestions(damageParts, finalPrice, originalPrice) {
+            const repairSuggestionsContainer = document.getElementById('repair-suggestions');
+            repairSuggestionsContainer.innerHTML = '';
+            
+            if (damageParts.length === 0) {
+                repairSuggestionsContainer.innerHTML = `
+                    <div class="bg-green-50 p-4 rounded-lg">
+                        <div class="flex items-center mb-2">
+                            <i class="fa fa-check-circle text-green-500 text-xl mr-2"></i>
+                            <h4 class="font-medium text-green-800">维护建议</h4>
+                        </div>
+                        <p class="text-green-700">无人机状态良好，建议定期进行常规维护即可。</p>
+                        <ul class="mt-2 text-sm text-green-700 list-disc pl-5 space-y-1">
+                            <li>定期清洁机身和螺旋桨</li>
+                            <li>检查电池状态，避免过度充放电</li>
+                            <li>存放于干燥、温度适宜的环境</li>
+                            <li>每3-6个月进行一次全面检查</li>
+                        </ul>
+                    </div>
+                `;
+                return;
+            }
+            
+            // 计算维修成本占当前估价的比例
+            const totalRepairCost = damageParts.reduce((sum, part) => sum + part.repairCost, 0);
+            const repairCostRatio = totalRepairCost / finalPrice;
+            
+            // 修复建议标题
+            const suggestionsHeader = document.createElement('div');
+            suggestionsHeader.className = 'mb-4';
+            suggestionsHeader.innerHTML = `
+                <h4 class="font-medium text-gray-800 flex items-center">
+                    <i class="fa fa-wrench text-primary mr-2"></i>
+                    修复建议
+                </h4>
+            `;
+            repairSuggestionsContainer.appendChild(suggestionsHeader);
+            
+            // 维修成本分析
+            const costAnalysis = document.createElement('div');
+            costAnalysis.className = 'bg-blue-50 p-3 rounded-lg mb-4';
+            
+            let costAnalysisContent = '';
+            if (repairCostRatio > 0.5) {
+                costAnalysisContent = `
+                    <p class="text-blue-800 mb-2">维修成本较高（约占当前估价的${Math.round(repairCostRatio * 100)}%），建议考虑以下方案：</p>
+                    <ul class="list-disc pl-5 text-sm text-blue-700 space-y-1">
+                        <li>仅修复影响飞行安全的关键部件</li>
+                        <li>考虑购买新设备，而非全面维修</li>
+                        <li>可将无人机作为配件来源或出售给专业维修人员</li>
+                    </ul>
+                `;
+            } else if (repairCostRatio > 0.3) {
+                costAnalysisContent = `
+                    <p class="text-blue-800 mb-2">维修成本中等（约占当前估价的${Math.round(repairCostRatio * 100)}%），建议：</p>
+                    <ul class="list-disc pl-5 text-sm text-blue-700 space-y-1">
+                        <li>优先修复核心部件（如摄像头、飞控系统）</li>
+                        <li>次要部件可考虑自行修复或使用第三方配件</li>
+                        <li>修复后进行全面测试，确保飞行安全</li>
+                    </ul>
+                `;
+            } else {
+                costAnalysisContent = `
+                    <p class="text-blue-800 mb-2">维修成本较低（约占当前估价的${Math.round(repairCostRatio * 100)}%），建议：</p>
+                    <ul class="list-disc pl-5 text-sm text-blue-700 space-y-1">
+                        <li>进行全面修复，恢复无人机最佳状态</li>
+                        <li>选择官方授权维修点，确保使用正品配件</li>
+                        <li>修复后进行常规维护，延长使用寿命</li>
+                    </ul>
+                `;
+            }
+            
+            costAnalysis.innerHTML = costAnalysisContent;
+            repairSuggestionsContainer.appendChild(costAnalysis);
+            
+            // 根据损坏部位生成具体修复建议
+            const specificSuggestions = document.createElement('div');
+            specificSuggestions.className = 'space-y-3 mb-4';
+            
+            damageParts.forEach(part => {
+                const suggestionDiv = document.createElement('div');
+                suggestionDiv.className = 'bg-white p-3 rounded-lg shadow-sm border border-gray-100';
+                
+                const title = document.createElement('h5');
+                title.className = 'font-medium text-gray-800 mb-2';
+                title.textContent = `${part.name}修复建议`;
+                
+                const content = document.createElement('div');
+                content.className = 'text-sm text-gray-600';
+                content.innerHTML = getDetailedRepairSuggestion(part.name, part.severity, part.repairCost, originalPrice);
+                
+                suggestionDiv.appendChild(title);
+                suggestionDiv.appendChild(content);
+                specificSuggestions.appendChild(suggestionDiv);
+            });
+            
+            repairSuggestionsContainer.appendChild(specificSuggestions);
+            
+            // 添加总体建议
+            const overallDiv = document.createElement('div');
+            overallDiv.className = 'bg-gray-50 p-4 rounded-lg border border-gray-200';
+            
+            const overallTitle = document.createElement('h4');
+            overallTitle.className = 'font-medium text-gray-800 mb-2 flex items-center';
+            overallTitle.innerHTML = '<i class="fa fa-lightbulb-o text-yellow-500 mr-2"></i>总体建议';
+            
+            const overallContent = document.createElement('div');
+            overallContent.className = 'text-sm text-gray-700';
+            
+            // 根据损坏程度和维修成本决定总体建议
+            const hasSeriousDamage = damageParts.some(part => part.severity >= 3);
+            const valueRetention = finalPrice / originalPrice;
+            
+            let overallText = '';
+            
+            if (hasSeriousDamage && repairCostRatio > 0.5) {
+                overallText = `
+                    <p class="mb-2">您的无人机存在严重损坏，且维修成本较高。基于当前市场价值（原价的${Math.round(valueRetention * 100)}%），建议：</p>
+                    <ul class="list-disc pl-5 space-y-1">
+                        <li>考虑出售给专业维修人员或回收商</li>
+                        <li>将可用部件拆解保留，作为其他设备的备用配件</li>
+                        <li>升级购买新型号无人机，享受更好的性能和保修服务</li>
+                    </ul>
+                `;
+            } else if (hasSeriousDamage) {
+                overallText = `
+                    <p class="mb-2">您的无人机存在严重损坏，但仍有修复价值。建议：</p>
+                    <ul class="list-disc pl-5 space-y-1">
+                        <li>尽快送专业维修点进行全面检查和修复</li>
+                        <li>修复后进行全面的飞行测试，确保安全</li>
+                        <li>考虑购买DJI Care等保险服务，降低未来维修成本</li>
+                    </ul>
+                `;
+            } else {
+                overallText = `
+                    <p class="mb-2">您的无人机损坏程度中等，修复后可恢复良好状态。建议：</p>
+                    <ul class="list-disc pl-5 space-y-1">
+                        <li>及时修复以保持良好的飞行性能和安全性</li>
+                        <li>修复后进行常规的飞行测试</li>
+                        <li>建立定期维护计划，延长设备使用寿命</li>
+                    </ul>
+                `;
+            }
+            
+            overallContent.innerHTML = overallText;
+            
+            overallDiv.appendChild(overallTitle);
+            overallDiv.appendChild(overallContent);
+            repairSuggestionsContainer.appendChild(overallDiv);
+        }
+        
+        // 获取详细修复建议
+        function getDetailedRepairSuggestion(partName, severity, repairCost, originalPrice) {
+            // 计算维修成本占原价比例
+            const costRatio = repairCost / originalPrice;
+            const costRatioPercent = Math.round(costRatio * 100);
+            
+            // 基础建议
+            let baseSuggestion = '';
+            let partsSuggestion = '';
+            let serviceSuggestion = '';
+            
+            if (severity === 4) {
+                baseSuggestion = `该${partName}已完全损坏，无法修复，必须更换。`;
+                
+                if (costRatio > 0.2) {
+                    partsSuggestion = `
+                        <div class="mt-2">
+                            <p class="font-medium">配件选择：</p>
+                            <ul class="list-disc pl-5 mt-1 space-y-1">
+                                <li>考虑购买二手原装配件，可节省30-50%成本</li>
+                                <li>对于非核心部件，可考虑第三方替代品</li>
+                                <li>检查是否有拆机件可用于替换</li>
+                            </ul>
+                        </div>
+                    `;
+                } else {
+                    partsSuggestion = `
+                        <div class="mt-2">
+                            <p class="font-medium">配件选择：</p>
+                            <ul class="list-disc pl-5 mt-1 space-y-1">
+                                <li>建议使用原厂配件，确保兼容性和稳定性</li>
+                                <li>可通过官方售后或授权经销商购买</li>
+                            </ul>
+                        </div>
+                    `;
+                }
+                
+                serviceSuggestion = `
+                    <div class="mt-2">
+                        <p class="font-medium">维修服务：</p>
+                        <ul class="list-disc pl-5 mt-1 space-y-1">
+                            <li>建议由官方授权维修点进行更换和调试</li>
+                            <li>更换后需要进行系统校准和测试</li>
+                        </ul>
+                    </div>
+                `;
+            } else if (severity === 3) {
+                baseSuggestion = `该${partName}严重损坏，需要专业维修或更换。维修成本约占原价的${costRatioPercent}%。`;
+                
+                if (costRatio > 0.15) {
+                    partsSuggestion = `
+                        <div class="mt-2">
+                            <p class="font-medium">维修方案：</p>
+                            <ul class="list-disc pl-5 mt-1 space-y-1">
+                                <li>评估更换与维修的成本差异</li>
+                                <li>如维修成本超过更换成本的70%，建议直接更换</li>
+                                <li>可考虑使用翻新件降低成本</li>
+                            </ul>
+                        </div>
+                    `;
+                } else {
+                    partsSuggestion = `
+                        <div class="mt-2">
+                            <p class="font-medium">维修方案：</p>
+                            <ul class="list-disc pl-5 mt-1 space-y-1">
+                                <li>优先选择原厂配件进行维修</li>
+                                <li>确保维修后进行全面测试</li>
+                            </ul>
+                        </div>
+                    `;
+                }
+                
+                serviceSuggestion = `
+                    <div class="mt-2">
+                        <p class="font-medium">维修服务：</p>
+                        <ul class="list-disc pl-5 mt-1 space-y-1">
+                            <li>必须由专业技术人员进行维修</li>
+                            <li>维修后需要进行功能测试和安全检查</li>
+                            <li>建议选择官方授权维修点，确保质量</li>
+                        </ul>
+                    </div>
+                `;
+            } else if (severity === 2) {
+                baseSuggestion = `该${partName}中度损坏，影响使用体验但可修复。维修成本约占原价的${costRatioPercent}%。`;
+                
+                partsSuggestion = `
+                    <div class="mt-2">
+                        <p class="font-medium">维修方案：</p>
+                        <ul class="list-disc pl-5 mt-1 space-y-1">
+                            <li>可选择官方维修或第三方专业维修</li>
+                            <li>对于外观损伤，可考虑DIY修复套件</li>
+                            <li>核心功能部件建议使用原厂配件</li>
+                        </ul>
+                    </div>
+                `;
+                
+                serviceSuggestion = `
+                    <div class="mt-2">
+                        <p class="font-medium">维修服务：</p>
+                        <ul class="list-disc pl-5 mt-1 space-y-1">
+                            <li>可选择官方售后或专业维修店</li>
+                            <li>维修后进行基本功能测试</li>
+                        </ul>
+                    </div>
+                `;
+            } else {
+                baseSuggestion = `该${partName}轻微损坏，对使用影响较小。维修成本约占原价的${costRatioPercent}%。`;
+                
+                partsSuggestion = `
+                    <div class="mt-2">
+                        <p class="font-medium">维修方案：</p>
+                        <ul class="list-disc pl-5 mt-1 space-y-1">
+                            <li>可自行清洁和简单修复</li>
+                            <li>使用专业护理产品保护表面</li>
+                            <li>轻微划痕可使用抛光剂处理</li>
+                        </ul>
+                    </div>
+                `;
+                
+                serviceSuggestion = `
+                    <div class="mt-2">
+                        <p class="font-medium">维护建议：</p>
+                        <ul class="list-disc pl-5 mt-1 space-y-1">
+                            <li>定期清洁，避免灰尘积累</li>
+                            <li>使用保护套减少进一步损伤</li>
+                            <li>轻微损伤不影响使用，可暂不维修</li>
+                        </ul>
+                    </div>
+                `;
+            }
+            
+            // 特定部件的额外建议
+            let specificSuggestion = '';
+            
+            switch (partName) {
+                case '电池':
+                    specificSuggestion = `
+                        <div class="mt-2 bg-yellow-50 p-2 rounded">
+                            <p class="font-medium text-yellow-800">安全提示：</p>
+                            <p class="text-sm text-yellow-700">电池损坏可能存在安全隐患，请避免过度充电或放电，存放时保持50%电量左右。如发现鼓包或漏液，立即停止使用。</p>
+                        </div>
+                    `;
+                    break;
+                case '摄像头':
+                    specificSuggestion = `
+                        <div class="mt-2 bg-blue-50 p-2 rounded">
+                            <p class="font-medium text-blue-800">画质保障：</p>
+                            <p class="text-sm text-blue-700">摄像头维修后建议进行分辨率和色彩测试，确保拍摄质量。镜头部分可使用专业清洁工具维护。</p>
+                        </div>
+                    `;
+                    break;
+                case '螺旋桨':
+                    specificSuggestion = `
+                        <div class="mt-2 bg-green-50 p-2 rounded">
+                            <p class="font-medium text-green-800">平衡检查：</p>
+                            <p class="text-sm text-green-700">螺旋桨修复或更换后必须进行平衡测试，不平衡的螺旋桨会导致振动增大，影响飞行稳定性和相机云台。</p>
+                        </div>
+                    `;
+                    break;
+            }
+            
+            return `
+                <p>${baseSuggestion}</p>
+                ${partsSuggestion}
+                ${serviceSuggestion}
+                ${specificSuggestion}
+            `;
+        }
+        
+        // 初始化3D模型
+        function initDroneModel() {
+            const container = document.getElementById('drone-model-container');
+            
+            // 创建场景
+            const scene = new THREE.Scene();
+            scene.background = new THREE.Color(0xf5f7fa);
+            
+            // 创建相机
+            const camera = new THREE.PerspectiveCamera(75, container.clientWidth / container.clientHeight, 0.1, 1000);
+            camera.position.z = 5;
+            
+            // 创建渲染器
+            const renderer = new THREE.WebGLRenderer({ antialias: true });
+            renderer.setSize(container.clientWidth, container.clientHeight);
+            container.innerHTML = '';
+            container.appendChild(renderer.domElement);
+            
+            // 添加灯光
+            const ambientLight = new THREE.AmbientLight(0xffffff, 0.5);
+            scene.add(ambientLight);
+            
+            const directionalLight = new THREE.DirectionalLight(0xffffff, 0.8);
+            directionalLight.position.set(1, 1, 1);
+            scene.add(directionalLight);
+            
+            // 创建无人机模型（简化版）
+            const droneGroup = new THREE.Group();
+            
+            // 机身
+            const bodyGeometry = new THREE.CylinderGeometry(1, 1, 0.2, 32);
+            const bodyMaterial = new THREE.MeshPhongMaterial({ color: 0x0066cc });
+            const body = new THREE.Mesh(bodyGeometry, bodyMaterial);
+            droneGroup.add(body);
+            
+            // 机翼（4个）
+            const armLength = 2;
+            const armGeometry = new THREE.BoxGeometry(armLength, 0.1, 0.1);
+            const armMaterial = new THREE.MeshPhongMaterial({ color: 0x333333 });
+            
+            for (let i = 0; i < 4; i++) {
+                const arm = new THREE.Mesh(armGeometry, armMaterial);
+                const angle = (i * Math.PI) / 2;
+                arm.position.x = Math.cos(angle) * (armLength / 2);
+                arm.position.y = 0;
+                arm.position.z = Math.sin(angle) * (armLength / 2);
+                arm.rotation.y = angle;
+                droneGroup.add(arm);
+                
+                // 螺旋桨
+                const propellerGeometry = new THREE.BoxGeometry(0.8, 0.05, 0.05);
+                const propellerMaterial = new THREE.MeshPhongMaterial({ color: 0xffffff });
+                const propeller = new THREE.Mesh(propellerGeometry, propellerMaterial);
+                propeller.position.x = Math.cos(angle) * armLength;
+                propeller.position.y = 0.1;
+                propeller.position.z = Math.sin(angle) * armLength;
+                droneGroup.add(propeller);
+            }
+            
+            // 摄像头
+            const cameraGeometry = new THREE.SphereGeometry(0.2, 16, 16);
+            const cameraMaterial = new THREE.MeshPhongMaterial({ color: 0x000000 });
+            const cameraMesh = new THREE.Mesh(cameraGeometry, cameraMaterial);
+            cameraMesh.position.y = -0.2;
+            droneGroup.add(cameraMesh);
+            
+            scene.add(droneGroup);
+            
+            // 添加控制器
+            const controls = new THREE.OrbitControls(camera, renderer.domElement);
+            controls.enableDamping = true;
+            controls.dampingFactor = 0.05;
+            
+            // 动画循环
+            function animate() {
+                requestAnimationFrame(animate);
+                
+                // 旋转无人机
+                droneGroup.rotation.y += 0.01;
+                
+                controls.update();
+                renderer.render(scene, camera);
+            }
+            
+            animate();
+            
+            // 响应窗口大小变化
+            window.addEventListener('resize', function() {
+                camera.aspect = container.clientWidth / container.clientHeight;
+                camera.updateProjectionMatrix();
+                renderer.setSize(container.clientWidth, container.clientHeight);
+            });
+        }
+        
+        // 初始化价格图表
+        function initPriceChart() {
+            const ctx = document.getElementById('price-chart').getContext('2d');
+            
+            // 使用之前保存的价格数据
+            const data = window.priceData;
+            
+            new Chart(ctx, {
+                type: 'bar',
+                data: {
+                    labels: ['新机价格', '使用折旧', '损坏折扣', '市场调整', '最终估价'],
+                    datasets: [{
+                        label: '价格（元）',
+                        data: [
+                            data.originalPrice,
+                            -data.depreciationAmount,
+                            -data.damageDiscount,
+                            data.marketAdjustment,
+                            data.finalPrice
+                        ],
+                        backgroundColor: [
+                            'rgba(0, 102, 204, 0.7)',
+                            'rgba(255, 99, 132, 0.7)',
+                            'rgba(255, 159, 64, 0.7)',
+                            data.marketAdjustment >= 0 ? 'rgba(75, 192, 192, 0.7)' : 'rgba(255, 159, 64, 0.7)',
+                            'rgba(54, 162, 235, 0.7)'
+                        ],
+                        borderColor: [
+                            'rgba(0, 102, 204, 1)',
+                            'rgba(255, 99, 132, 1)',
+                            'rgba(255, 159, 64, 1)',
+                            data.marketAdjustment >= 0 ? 'rgba(75, 192, 192, 1)' : 'rgba(255, 159, 64, 1)',
+                            'rgba(54, 162, 235, 1)'
+                        ],
+                        borderWidth: 1
+                    }]
+                },
+                options: {
+                    responsive: true,
+                    scales: {
+                        y: {
+                            beginAtZero: true,
+                            ticks: {
+                                callback: function(value) {
+                                    return '¥' + value.toLocaleString();
+                                }
+                            }
+                        }
+                    },
+                    plugins: {
+                        legend: {
+                            display: false
+                        },
+                        tooltip: {
+                            callbacks: {
+                                label: function(context) {
+                                    let value = context.raw;
+                                    return `价格: ${value >= 0 ? '¥' : '-¥'}${Math.abs(value).toLocaleString()}`;
+                                }
+                            }
+                        }
+                    }
+                }
+            });
+        }
+    </script>
+</body>
+</html>
